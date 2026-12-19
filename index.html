@@ -12,10 +12,6 @@
     .header { background: #1a73e8; color: #fff; padding: 18px 16px; border-radius: 14px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(26,115,232,0.2); }
     .header h1 { margin: 0 0 10px 0; font-size: 18px; }
     select { width: 100%; padding: 10px 12px; border-radius: 8px; border: none; font-size: 16px; font-weight: 600; background: #fff; color: #222; }
-    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
-    .card { background: #fff; padding: 12px 8px; border-radius: 12px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
-    .card .label { font-size: 12px; color: #666; margin-bottom: 4px; }
-    .card .val { font-size: 18px; font-weight: 700; color: #1a73e8; }
     .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; background: #fff; padding: 12px; border-radius: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
     .day-box { border: 1px solid #eee; border-radius: 8px; padding: 8px 2px; text-align: center; min-height: 56px; display: flex; flex-direction: column; justify-content: space-between; }
     .day-num { font-size: 11px; color: #888; }
@@ -31,16 +27,10 @@
 </head>
 <body>
   <div class="header">
-    <h1>📅 근무 배정표</h1>
+    <h1>📅 <span id="monthTitle"></span> 근무 배정표</h1>
     <select id="nameSelect">
       <option value="">데이터 불러오는 중...</option>
     </select>
-  </div>
-
-  <div id="summary" class="summary" style="display:none;">
-    <div class="card"><div class="label">근무일수</div><div class="val" id="workDays">-</div></div>
-    <div class="card"><div class="label">휴무일수</div><div class="val" id="offDays">-</div></div>
-    <div class="card"><div class="label">총 연장근무</div><div class="val" id="overtime">-</div></div>
   </div>
 
   <div id="calendar" class="grid">
@@ -59,6 +49,11 @@
       try {
         const res = await fetch(API_URL);
         const data = await res.json();
+        
+        if (data.month) {
+          document.getElementById('monthTitle').textContent = data.month;
+        }
+
         allEmployees = data.employees || [];
 
         const select = document.getElementById('nameSelect');
@@ -78,7 +73,7 @@
           document.getElementById('calendar').innerHTML = '<div class="loading" style="grid-column: span 7;">상단에서 이름을 선택해 주세요.</div>';
         }
       } catch (err) {
-        document.getElementById('calendar').innerHTML = '<div class="loading" style="grid-column: span 7;">데이터를 불러오지 못했습니다.</div>';
+        document.getElementById('calendar').innerHTML = '<div class="loading" style="grid-column: span 7;">오류 내용: ' + err.message + '</div>';
       }
     }
 
@@ -92,11 +87,6 @@
     function renderSchedule(name) {
       const emp = allEmployees.find(e => e.name === name);
       if (!emp) return;
-
-      document.getElementById('summary').style.display = 'grid';
-      document.getElementById('workDays').textContent = emp.workDays + '일';
-      document.getElementById('offDays').textContent = emp.offDays + '일';
-      document.getElementById('overtime').textContent = emp.overtime + 'h';
 
       const cal = document.getElementById('calendar');
       cal.innerHTML = '';
