@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1a73e8" />
+  <title>내 근무 스케줄</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; }
+    body { margin: 0; background: #f4f6f9; color: #222; padding: 16px; padding-bottom: 40px; }
+    .header { background: #1a73e8; color: #fff; padding: 18px 16px; border-radius: 14px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(26,115,232,0.2); }
+    .header h1 { margin: 0 0 10px 0; font-size: 18px; }
+    select { width: 100%; padding: 10px 12px; border-radius: 8px; border: none; font-size: 16px; font-weight: 600; background: #fff; color: #222; }
+    .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+    .card { background: #fff; padding: 12px 8px; border-radius: 12px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+    .card .label { font-size: 12px; color: #666; margin-bottom: 4px; }
+    .card .val { font-size: 18px; font-weight: 700; color: #1a73e8; }
+    .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; background: #fff; padding: 12px; border-radius: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+    .day-box { border: 1px solid #eee; border-radius: 8px; padding: 8px 2px; text-align: center; min-height: 56px; display: flex; flex-direction: column; justify-content: space-between; }
+    .day-num { font-size: 11px; color: #888; }
+    .shift { font-size: 13px; font-weight: 700; padding: 2px 0; border-radius: 4px; }
+    .shift-off { color: #aaa; font-weight: 400; }
+    .shift-D { background: #e8f0fe; color: #1967d2; }
+    .shift-A { background: #fef7e0; color: #b06000; }
+    .shift-C { background: #e6f4ea; color: #137333; }
+    .shift-N { background: #f3e8fd; color: #7627bb; }
+    .shift-T { background: #fce8e6; color: #c5221f; }
+    .loading { text-align: center; padding: 40px; color: #666; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>📅 근무 배정표</h1>
+    <select id="nameSelect">
+      <option value="">데이터 불러오는 중...</option>
+    </select>
+  </div>
+
+  <div id="summary" class="summary" style="display:none;">
+    <div class="card"><div class="label">근무일수</div><div class="val" id="workDays">-</div></div>
+    <div class="card"><div class="label">휴무일수</div><div class="val" id="offDays">-</div></div>
+    <div class="card"><div class="label">총 연장근무</div><div class="val" id="overtime">-</div></div>
+  </div>
+
+  <div id="calendar" class="grid">
+    <div class="loading" style="grid-column: span 7;">잠시만 기다려 주세요...</div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/a/macros/kas.co.kr/s/AKfycbx-Ky_zmJoejw4eibioxsquItcSqIfE8u4SyK9PS85SdRh6u9GEO38oRcyPiAQbBuf0/exec";
+    let allEmployees = [];
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js');
+    }
+
+    async function loadData() {
+      try {
+        const res = await fetch(API_URL);
+        const data = await res.json();
+        allEmployees = data.employees || [];
+
+        const select = document.getElementById('nameSelect');
+        select.innerHTML = '<option value="">본인 이름을 선택하세요</option>';
+        allEmployees.forEach(emp => {
+          const opt = document.createElement('option');
+          opt.value = emp.name;
+          opt.textContent = emp.name;
+          select.appendChild(opt);
+        });
+
+        const savedName = localStorage.getItem('selectedEmployeeName');
+        if (savedName && allEmployees.some(e => e.name === savedName)) {
+          select.value = savedName;
+          renderSchedule(savedName);
+        } else {
+          document.getElementById('calendar').innerHTML = '<div class="loading" style="grid-column: span 7;">상단에서 이름을 선택해 주세요.</div>';
+        }
+      } catch (err) {
+        document.getElementById('calendar').innerHTML = '<div class="loading" style="grid-column: span 7;">데이터를 불러오지 못했습니다.</div>';
+      }
+    }
+
+    function getShiftClass(shift) {
+      if (!shift) return 'shift-off';
+      const first = shift.charAt(0).toUpperCase();
+      if (['D', 'A', 'C', 'N', 'T'].includes(first)) return 'shift-' + first;
+      return '';
+    }
+
+    function renderSchedule(name) {
+      const emp = allEmployees.find(e => e.name === name);
+      if (!emp) return;
+
+      document.getElementById('summary').style.display = 'grid';
+      document.getElementById('workDays').textContent = emp.workDays + '일';
+      document.getElementById('offDays').textContent = emp.offDays + '일';
+      document.getElementById('overtime').textContent = emp.overtime + 'h';
+
+      const cal = document.getElementById('calendar');
+      cal.innerHTML = '';
+
+      emp.schedule.forEach(item => {
+        const box = document.createElement('div');
+        box.className = 'day-box';
+        const shiftText = item.shift || '휴무';
+        const shiftClass = getShiftClass(item.shift);
+        box.innerHTML = `
+          <div class="day-num">${item.day}일</div>
+          <div class="shift ${shiftClass}">${shiftText}</div>
+        `;
+        cal.appendChild(box);
+      });
+    }
+
+    document.getElementById('nameSelect').addEventListener('change', (e) => {
+      const name = e.target.value;
+      if (name) {
+        localStorage.setItem('selectedEmployeeName', name);
+        renderSchedule(name);
+      }
+    });
+
+    loadData();
+  </script>
+</body>
+</html>
